@@ -1,0 +1,200 @@
+IOU1 — Router ISP
+IOU1(config)# interface e0/0
+IOU1(config-if)# ip address 200.0.0.2 255.255.255.252
+IOU1(config-if)# no shutdown
+
+IOU1(config)# interface e0/1
+IOU1(config-if)# ip address 200.0.0.6 255.255.255.252
+IOU1(config-if)# no shutdown
+
+IOU1(config)# ip route 200.0.0.0 255.255.255.252 e0/0
+IOU1(config)# ip route 200.0.0.4 255.255.255.252 e0/1
+
+IOU2 — Peer 1 (Route-Based IKEv2)
+! ============================================================
+! INTERFACES
+! ============================================================
+IOU2(config)# interface e0/0
+IOU2(config-if)# ip address 200.0.0.1 255.255.255.252
+IOU2(config-if)# no shutdown
+
+IOU2(config)# interface e0/1
+IOU2(config-if)# ip address 192.168.1.1 255.255.255.0
+IOU2(config-if)# no shutdown
+
+IOU2(config)# ip route 0.0.0.0 0.0.0.0 200.0.0.2
+
+! ============================================================
+! IKEv2 PROPOSAL
+! ============================================================
+IOU2(config)# crypto ikev2 proposal PROP_IKEv2
+IOU2(config-ikev2-proposal)# encryption aes-cbc-256
+IOU2(config-ikev2-proposal)# integrity sha256
+IOU2(config-ikev2-proposal)# group 14
+IOU2(config-ikev2-proposal)# exit
+
+! ============================================================
+! IKEv2 POLICY
+! ============================================================
+IOU2(config)# crypto ikev2 policy POL_IKEv2
+IOU2(config-ikev2-policy)# proposal PROP_IKEv2
+IOU2(config-ikev2-policy)# exit
+
+! ============================================================
+! IKEv2 KEYRING (Pre-Shared Key)
+! ============================================================
+IOU2(config)# crypto ikev2 keyring KR_IOU3
+IOU2(config-ikev2-keyring)# peer PEER_IOU3
+IOU2(config-ikev2-keyring-peer)# address 200.0.0.5
+IOU2(config-ikev2-keyring-peer)# pre-shared-key local  VPN_S3CR3T
+IOU2(config-ikev2-keyring-peer)# pre-shared-key remote VPN_S3CR3T
+IOU2(config-ikev2-keyring-peer)# exit
+IOU2(config-ikev2-keyring)# exit
+
+! ============================================================
+! IKEv2 PROFILE
+! ============================================================
+IOU2(config)# crypto ikev2 profile PROF_IKEv2
+IOU2(config-ikev2-profile)# match identity remote address 200.0.0.5 255.255.255.255
+IOU2(config-ikev2-profile)# authentication remote pre-share
+IOU2(config-ikev2-profile)# authentication local  pre-share
+IOU2(config-ikev2-profile)# keyring local KR_IOU3
+IOU2(config-ikev2-profile)# exit
+
+! ============================================================
+! IPSEC TRANSFORM SET
+! ============================================================
+IOU2(config)# crypto ipsec transform-set TS_IKEv2 esp-aes 256 esp-sha256-hmac
+IOU2(cfg-crypto-trans)# mode tunnel
+IOU2(cfg-crypto-trans)# exit
+
+! ============================================================
+! IPSEC PROFILE (referenciado por el Tunnel0)
+! ============================================================
+IOU2(config)# crypto ipsec profile PROF_IPSEC_IKEv2
+IOU2(ipsec-profile)# set transform-set TS_IKEv2
+IOU2(ipsec-profile)# set ikev2-profile PROF_IKEv2
+IOU2(ipsec-profile)# set pfs group14
+IOU2(ipsec-profile)# exit
+
+! ============================================================
+! VIRTUAL TUNNEL INTERFACE (VTI)
+! ============================================================
+IOU2(config)# interface Tunnel0
+IOU2(config-if)# description VPN Route-Based IKEv2 hacia IOU3
+IOU2(config-if)# ip address 10.0.0.1 255.255.255.252
+IOU2(config-if)# tunnel source e0/0
+IOU2(config-if)# tunnel destination 200.0.0.5
+IOU2(config-if)# tunnel mode ipsec ipv4
+IOU2(config-if)# tunnel protection ipsec profile PROF_IPSEC_IKEv2
+IOU2(config-if)# no shutdown
+
+! ============================================================
+! RUTA HACIA LAN-B VÍA TÚNEL
+! ============================================================
+IOU2(config)# ip route 192.168.2.0 255.255.255.0 10.0.0.2
+
+IOU3 — Peer 2 (Route-Based IKEv2)
+! ============================================================
+! INTERFACES
+! ============================================================
+IOU3(config)# interface e0/1
+IOU3(config-if)# ip address 200.0.0.5 255.255.255.252
+IOU3(config-if)# no shutdown
+
+IOU3(config)# interface e0/2
+IOU3(config-if)# ip address 192.168.2.1 255.255.255.0
+IOU3(config-if)# no shutdown
+
+IOU3(config)# ip route 0.0.0.0 0.0.0.0 200.0.0.6
+
+! ============================================================
+! IKEv2 PROPOSAL
+! ============================================================
+IOU3(config)# crypto ikev2 proposal PROP_IKEv2
+IOU3(config-ikev2-proposal)# encryption aes-cbc-256
+IOU3(config-ikev2-proposal)# integrity sha256
+IOU3(config-ikev2-proposal)# group 14
+IOU3(config-ikev2-proposal)# exit
+
+! ============================================================
+! IKEv2 POLICY
+! ============================================================
+IOU3(config)# crypto ikev2 policy POL_IKEv2
+IOU3(config-ikev2-policy)# proposal PROP_IKEv2
+IOU3(config-ikev2-policy)# exit
+
+! ============================================================
+! IKEv2 KEYRING
+! ============================================================
+IOU3(config)# crypto ikev2 keyring KR_IOU2
+IOU3(config-ikev2-keyring)# peer PEER_IOU2
+IOU3(config-ikev2-keyring-peer)# address 200.0.0.1
+IOU3(config-ikev2-keyring-peer)# pre-shared-key local  VPN_S3CR3T
+IOU3(config-ikev2-keyring-peer)# pre-shared-key remote VPN_S3CR3T
+IOU3(config-ikev2-keyring-peer)# exit
+IOU3(config-ikev2-keyring)# exit
+
+! ============================================================
+! IKEv2 PROFILE
+! ============================================================
+IOU3(config)# crypto ikev2 profile PROF_IKEv2
+IOU3(config-ikev2-profile)# match identity remote address 200.0.0.1 255.255.255.255
+IOU3(config-ikev2-profile)# authentication remote pre-share
+IOU3(config-ikev2-profile)# authentication local  pre-share
+IOU3(config-ikev2-profile)# keyring local KR_IOU2
+IOU3(config-ikev2-profile)# exit
+
+! ============================================================
+! TRANSFORM SET
+! ============================================================
+IOU3(config)# crypto ipsec transform-set TS_IKEv2 esp-aes 256 esp-sha256-hmac
+IOU3(cfg-crypto-trans)# mode tunnel
+IOU3(cfg-crypto-trans)# exit
+
+! ============================================================
+! IPSEC PROFILE
+! ============================================================
+IOU3(config)# crypto ipsec profile PROF_IPSEC_IKEv2
+IOU3(ipsec-profile)# set transform-set TS_IKEv2
+IOU3(ipsec-profile)# set ikev2-profile PROF_IKEv2
+IOU3(ipsec-profile)# set pfs group14
+IOU3(ipsec-profile)# exit
+
+! ============================================================
+! VIRTUAL TUNNEL INTERFACE
+! ============================================================
+IOU3(config)# interface Tunnel0
+IOU3(config-if)# description VPN Route-Based IKEv2 hacia IOU2
+IOU3(config-if)# ip address 10.0.0.2 255.255.255.252
+IOU3(config-if)# tunnel source e0/1
+IOU3(config-if)# tunnel destination 200.0.0.1
+IOU3(config-if)# tunnel mode ipsec ipv4
+IOU3(config-if)# tunnel protection ipsec profile PROF_IPSEC_IKEv2
+IOU3(config-if)# no shutdown
+
+! ============================================================
+! RUTA HACIA LAN-A VÍA TÚNEL
+! ============================================================
+IOU3(config)# ip route 192.168.1.0 255.255.255.0 10.0.0.1
+
+VPCS
+! VPCS-1:
+ip 192.168.1.10 255.255.255.0 192.168.1.1
+
+! VPCS-2:
+ip 192.168.2.10 255.255.255.0 192.168.2.1
+
+Verificación
+! En IOU2 e IOU3:
+show crypto ikev2 sa
+show crypto ipsec sa
+show interfaces Tunnel0
+
+! Prueba de conectividad:
+IOU2# ping 192.168.2.1 source 192.168.1.1 repeat 5
+IOU3# ping 192.168.1.1 source 192.168.2.1 repeat 5
+
+! Desde VPCS:
+VPCS-1> ping 192.168.2.10
+VPCS-2> ping 192.168.1.10
